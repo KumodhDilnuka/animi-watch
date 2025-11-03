@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Waifu.pics Grid Viewer</title>
+    <style>
+        :root {
+            --bg: #0f1220;
+            --panel: #171a2b;
+            --text: #e8ecf1;
+            --muted: #a2acc0;
+            --brand: #7c5cff;
+            --brand-2: #5bc0eb;
+            --error: #ff6b6b;
+        }
+        html, body {
+            height: 100%;
+        }
+        body {
+            margin: 0;
+            background: radial-gradient(1200px 800px at 10% -10%, rgba(124,92,255,0.15), transparent),
+                        radial-gradient(1000px 600px at 110% 10%, rgba(91,192,235,0.12), transparent),
+                        var(--bg);
+            color: var(--text);
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        }
+        .container {
+            max-width: 1100px;
+            margin: 32px auto;
+            padding: 0 16px 48px;
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .title {
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            font-size: 20px;
+        }
+        .controls {
+            background: rgba(23,26,43,0.7);
+            border: 1px solid rgba(255,255,255,0.06);
+            backdrop-filter: blur(6px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border-radius: 14px;
+            padding: 14px;
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0,1fr));
+            gap: 12px;
+        }
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field label { color: var(--muted); font-size: 12px; }
+        select, button {
+            height: 38px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.08);
+            background: #101326;
+            color: var(--text);
+            padding: 0 12px;
+        }
+        button.primary { background: linear-gradient(135deg, var(--brand), #9b7bff); border: none; }
+        button.secondary { background: #101326; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .status {
+            display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+            margin-top: 10px; color: var(--muted); font-size: 13px;
+        }
+        .status b { color: var(--text); }
+        .grid {
+            margin-top: 18px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 10px;
+        }
+        .card { position: relative; overflow: hidden; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); background: var(--panel); }
+        .card a { display: block; }
+        .card img { width: 100%; height: 220px; object-fit: cover; display: block; background: #0b0e1d; }
+        .urlBadge {
+            position: absolute; left: 8px; bottom: 8px;
+            background: rgba(0,0,0,0.55); color: #e8ecf1; font-size: 11px;
+            padding: 4px 8px; border-radius: 999px; max-width: calc(100% - 16px);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid rgba(255,255,255,0.08);
+        }
+        .actions { display: flex; gap: 10px; grid-column: span 2; align-items: end; }
+        .spinner { display: inline-flex; gap: 8px; align-items: center; }
+        .dot {
+            width: 8px; height: 8px; border-radius: 50%; background: var(--brand-2); opacity: 0.9;
+            animation: pulse 1s infinite ease-in-out alternate;
+        }
+        .dot:nth-child(2){ animation-delay: .2s }
+        .dot:nth-child(3){ animation-delay: .4s }
+        @keyframes pulse { from { transform: scale(0.9); opacity: .6 } to { transform: scale(1.15); opacity: 1 } }
+        .error { color: var(--error); font-size: 13px; display: none; }
+        @media (max-width: 720px) {
+            .controls { grid-template-columns: 1fr 1fr; }
+            .actions { grid-column: span 2; }
+        }
+    </style>
+    <link rel="preconnect" href="https://api.waifu.pics">
+    <link rel="dns-prefetch" href="https://api.waifu.pics">
+    <script defer src="app.js"></script>
+    <meta name="referrer" content="no-referrer">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="title">Waifu.pics Grid Viewer</div>
+        </header>
+
+        <section class="controls">
+            <div class="field">
+                <label for="typeSelect">Type</label>
+                <select id="typeSelect" aria-label="Content type">
+                    <option value="sfw">sfw</option>
+                    <option value="nsfw" selected>nsfw</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="sourceSelect">Source</label>
+                <select id="sourceSelect" aria-label="Image source">
+                    <option value="both" selected>Both (merge)</option>
+                    <option value="pics">waifu.pics only</option>
+                    <option value="im">waifu.im only</option>
+                </select>
+            </div>
+            <div class="field" style="grid-column: span 2;">
+                <label for="categorySelect">Category</label>
+                <select id="categorySelect" aria-label="Category"></select>
+            </div>
+            <div class="actions">
+                <button id="loadBtn" class="primary">Load 30</button>
+            </div>
+            <div class="field" style="grid-column: 1 / -1;">
+                <div class="status">
+                    <span id="countText">Loaded: <b>0</b></span>
+                    <span id="contextText">Type: <b>nsfw</b>, Source: <b>both</b>, Category/Tag: <b>waifu</b></span>
+                    <span id="loading" class="spinner" style="display:none">
+                        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                        <span style="font-size:12px;color:var(--muted);margin-left:6px">Fetching images…</span>
+                    </span>
+                </div>
+                <div id="errorBox" class="error" role="alert"></div>
+                <div style="color: var(--muted); font-size: 12px; margin-top: 6px;">
+                    Note: If a name exists in both sources, results are merged and de-duplicated.
+                </div>
+            </div>
+        </section>
+
+        <section class="grid" id="grid" aria-live="polite"></section>
+        <div id="scrollSentinel" aria-hidden="true" style="height: 1px;"></div>
+    </div>
+</body>
+</html>
+
+
